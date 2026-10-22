@@ -13,6 +13,7 @@ namespace msovideo_srgb
         {
             MHC2CalibrationApplicator.Init,
             NVAPICalibrationApplicator.Init,
+            NVDCTCalibrationApplicator.Init,
             ADLCalibrationApplicator.Init,
         };
 

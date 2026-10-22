@@ -84,6 +84,7 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Compile Include="applicators\ADLCalibrationApplicator.cs" />
+    <Compile Include="applicators\NVDCTCalibrationApplicator.cs" />
     <Compile Include="applicators\NVAPICalibrationApplicator.cs" />
     <Compile Include="colorimetry\ParametricToneCurve.cs" />
     <Compile Include="colorimetry\ScaledToneCurve.cs" />

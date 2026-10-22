@@ -2,6 +2,7 @@
 using System;
 using System.Reflection;
 using System.Collections.Generic;
+using System.Text;
 
 namespace msovideo_srgb
 {
@@ -29,6 +30,37 @@ namespace msovideo_srgb
         private delegate int NvAPI_GPU_SetColorSpaceConversionDelegate(
             uint displayId,
             ref Csc csc
+        );
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int NvAPI_GPU_GetDisplayColorTransformDelegate(
+            uint displayId,
+            [MarshalAs(UnmanagedType.Bool)] bool getEntriesCount,
+            ref DisplayColorTransform dct
+        );
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int NvAPI_GPU_SetDisplayColorTransformDelegate(
+            uint displayId,
+            ref DisplayColorTransform dct
+        );
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int NvAPI_GPU_GetColorTransformStateDelegate(
+            uint displayId,
+            ref DisplayColorTransformState state
+        );
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int NvAPI_GPU_SetDisplayColorTransformStateDelegate(
+            uint displayId,
+            ref DisplayColorTransformState state
+        );
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int NvAPI_GPU_GetDisplayColorTransformCapabilitiesDelegate(
+            uint displayId,
+            ref DisplayColorTransformCapabilities cpb
         );
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -85,6 +117,21 @@ namespace msovideo_srgb
 
         [ExternalFunction(0xFCABD23A)]
         private static readonly NvAPI_GPU_SetColorSpaceConversionDelegate NvAPI_GPU_SetColorSpaceConversion;
+
+        [ExternalFunction(0xD17DA1E9)]
+        private static readonly NvAPI_GPU_GetDisplayColorTransformDelegate NvAPI_GPU_GetDisplayColorTransform;
+
+        [ExternalFunction(0xF7C36CFA)]
+        private static readonly NvAPI_GPU_SetDisplayColorTransformDelegate NvAPI_GPU_SetDisplayColorTransform;
+
+        [ExternalFunction(0xC1C1BFBD)]
+        private static readonly NvAPI_GPU_GetColorTransformStateDelegate NvAPI_GPU_GetDisplayColorTransformState;
+
+        [ExternalFunction(0x82127994)]
+        private static readonly NvAPI_GPU_SetDisplayColorTransformStateDelegate NvAPI_GPU_SetDisplayColorTransformState;
+
+        [ExternalFunction(0xCA2B07E4)]
+        private static readonly NvAPI_GPU_GetDisplayColorTransformCapabilitiesDelegate NvAPI_GPU_GetDisplayColorTransformCapabilities;
 
         [ExternalFunction(0x932AC8FB)]
         private static readonly NvAPI_GPU_GetDitherControlDelegate NvAPI_GPU_GetDitherControl;
@@ -291,9 +338,33 @@ namespace msovideo_srgb
                         gamma[1, i, j] = reGamma(j, value);
                     }
                 }
-                
+
                 SetColorSpaceConversion(displayId, csc);
             }
+        }
+
+        public static unsafe bool IsDisplayColorTransformActive(uint displayId)
+        {
+            return false;
+        }
+
+        public static void ClearDisplayColorTransform(uint displayId)
+        {
+        }
+
+        public static unsafe void SetDisplayColorTransform(uint displayId, Calibration calibration)
+        {
+        }
+
+        public static void TestDisplayColorTransform(uint displayId)
+        {
+            var sb = new StringBuilder();
+
+            sb.Append(GetDisplayColorTransform(displayId));
+            sb.Append(GetDisplayColorTransformState(displayId));
+            sb.Append(GetDisplayColorTransformCapabilities(displayId));
+
+            throw new ExternalAPIException(sb.ToString());
         }
 
         private static readonly string[] DitheringStateNames = { "Default", "Enable", "Disable" };
@@ -383,6 +454,117 @@ namespace msovideo_srgb
             {
                 throw new ExternalAPIException(nameof(NvAPI_GPU_SetColorSpaceConversion), status);
             }
+        }
+
+        private static unsafe StringBuilder GetDisplayColorTransform(uint displayId)
+        {
+            var dct = new DisplayColorTransform()
+            {
+                version = 0x10060,
+            };
+
+            var sb = new StringBuilder();
+            sb.AppendLine(nameof(NvAPI_GPU_GetDisplayColorTransform) + ":");
+            int status = NvAPI_GPU_GetDisplayColorTransform(displayId, true, ref dct);
+
+            if (status != 0)
+            {
+                sb.Append("  error: ");
+                sb.Append(status);
+                sb.AppendLine();
+            }
+            else
+            {
+                sb.Append("  matrix:");
+                sb.AppendLine();
+                for(int i = 0; i < 3; i++)
+                {
+                    sb.Append("\t");
+                    for (int j = 0; j < 4; j++)
+                    {
+                        sb.Append(dct.matrix[i * 4 + j]);
+                        sb.Append('\t');
+                    }
+                    sb.AppendLine();
+                }
+
+                sb.Append("  lut1DEntryCount: ");
+                sb.Append(dct.lut1DEntryCount);
+                sb.AppendLine();
+
+                sb.Append("  lut3DEntryCount: ");
+                sb.Append(dct.lut3DEntryCount);
+                sb.AppendLine();
+
+                sb.Append("  lut3DInterpolation: ");
+                sb.Append(dct.lut3DInterpolation);
+                sb.AppendLine();
+            }
+
+            return sb;
+        }
+
+        private static StringBuilder GetDisplayColorTransformState(uint displayId)
+        {
+            var state = new DisplayColorTransformState()
+            {
+                version = 0x10010,
+            };
+
+            var sb = new StringBuilder();
+            sb.AppendLine(nameof(NvAPI_GPU_GetDisplayColorTransformState) + ":");
+            int status = NvAPI_GPU_GetDisplayColorTransformState(displayId, ref state);
+
+            if (status != 0)
+            {
+                sb.Append("  error: ");
+                sb.Append(status);
+                sb.AppendLine();
+            }
+            else
+            {
+                sb.Append("  flags: 0b");
+                sb.Append(Convert.ToString(state.flags, 2));
+                sb.AppendLine();
+            }
+
+            return sb;
+        }
+
+        private static StringBuilder GetDisplayColorTransformCapabilities(uint displayId)
+        {
+            var cpb = new DisplayColorTransformCapabilities()
+            {
+                version = 0x10020,
+            };
+
+            var sb = new StringBuilder();
+            sb.AppendLine(nameof(NvAPI_GPU_GetDisplayColorTransformCapabilities) + ": ");
+
+            int status = NvAPI_GPU_GetDisplayColorTransformCapabilities(displayId, ref cpb);
+
+            if (status != 0)
+            {
+                sb.Append("  error: ");
+                sb.Append(status);
+                sb.AppendLine();
+            }
+            else
+            {
+                sb.Append("  flags: 0b");
+                sb.Append(Convert.ToString(cpb.flags, 2));
+                sb.AppendLine();
+
+                sb.Append("  lut1DCount: ");
+                sb.Append(cpb.lut1DCount);
+                sb.AppendLine();
+
+                sb.Append("  lut3DCount: ");
+                sb.Append(cpb.lut3DCount);
+                sb.AppendLine();
+            }
+
+            return sb;
         }
 
         private static string[] GetNamesFromMask(uint mask, string[] knownNames)
@@ -478,13 +660,60 @@ namespace msovideo_srgb
 
         public unsafe float* buffer; // float array of size 0x6000, contains interleaved rgb degamma followed by regamma
 
-        public int bufferSize; // 0x6000
+        public uint bufferSize; // 0x6000
 
         // v3 stuff
-        public uint unknown3;
-        public uint unknown4;
-        public uint unknown5;
-        public uint unknown6;
+        public unsafe float* lut3D; // pointer to 3D LUT part of buffer (= first element)
+        public uint lut3DSize; // 17x17x17 * 12 = 0xE64C, 32x32x32 * 12 = 0x60000, 64x64x64 * 12 = 0x300000
+        public uint lut3DInterpolation;
+
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct DisplayColorTransform
+    {
+        public uint version; // 0x10060 for V1
+
+        public unsafe fixed float matrix[3 * 4]; // r/g/b gain and offset
+
+        public uint lut1DEntryCount; // 0, 1024, or 4096
+        public unsafe float* lut1DBuffer; // pointer to 1D LUT buffer (3 float per entry)
+
+        public uint lut3DEntryCount; // 0, 17x17x17=4913, or 33x33x33=35937
+        public uint lut3DInterpolation; // 0 - nearest, 1 - trilinear, 2 - tetrahedral
+        public unsafe float* lut3DBuffer; // pointer to 3D LUT buffer (3 float per entry)
+
+        public uint reserved1;
+        public uint reserved2;
+        public uint reserved3;
+        public uint reserved4;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct DisplayColorTransformState
+    {
+        public uint version; // 0x10010
+
+        public uint flags; // 1st bit - matrix, 2nd bit - 1D LUT, 3rd bit - 3D LUT
+
+        public uint reserved1;
+        public uint reserved2;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct DisplayColorTransformCapabilities
+    {
+        public uint version; // 0x10020
+
+        public uint flags; // 1st bit - matrix, 2nd bit - 1D LUT, 3rd bit - 3D LUT
+
+        public uint lut1DCount; // 0, 1024, or 4096
+        public uint lut3DCount; // 0, 17x17x17=4913, or 33x33x33=35937
+
+        public uint reserved1;
+        public uint reserved2;
+        public uint reserved3;
+        public uint reserved4;
     }
 
     [StructLayout(LayoutKind.Sequential)]
